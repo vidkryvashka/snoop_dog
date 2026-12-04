@@ -1,0 +1,48 @@
+menu "Wi-Fi Scanner Configuration"
+
+    config SCANNER_RING_BUFFER_CAPACITY
+        int "RAM ring buffer capacity (number of AP log entries)"
+        range 64 4096
+        default 1024
+        help
+            Maximum number of historical access point scan records kept in RAM.
+            Each entry uses ~64 bytes (~64 KB for 1024 entries). When full, the
+            oldest entries are overwritten.
+
+    config SCANNER_INTERVAL_SEC
+        int "Scan interval (seconds)"
+        range 1 3600
+        default 10
+        help
+            Delay between consecutive automatic Wi-Fi scans in seconds.
+
+    config SCANNER_MAX_AP_PER_SCAN
+        int "Maximum AP records fetched per single scan"
+        range 8 128
+        default 64
+        help
+            Maximum number of access points retrieved from the Wi-Fi driver in a
+            single scan cycle.
+
+    config SCANNER_PASSIVE_MODE
+        bool "Use passive scanning instead of active scanning"
+        default n
+        help
+            When enabled, the scanner listens passively for beacons without
+            sending probe requests.
+
+    choice SCANNER_OUTPUT_FORMAT
+        prompt "Serial output format"
+        default SCANNER_OUTPUT_TABLE
+        help
+            Select the format used to print scanned access points over serial.
+
+        config SCANNER_OUTPUT_TABLE
+            bool "Human-readable table"
+        config SCANNER_OUTPUT_CSV
+            bool "CSV"
+        config SCANNER_OUTPUT_JSON
+            bool "JSON Lines (JSONL)"
+    endchoice
+
+endmenu
