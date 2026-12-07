@@ -10,5 +10,5 @@ idf_component_register(
         nvs_flash
         esp_timer
     INCLUDE_DIRS
-        "."
+        "../include"
 )

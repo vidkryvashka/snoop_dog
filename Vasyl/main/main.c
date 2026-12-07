@@ -12,6 +12,7 @@
 #include "ap_store.h"
 #include "wifi_scanner.h"
 
+
 #if CONFIG_SCANNER_OUTPUT_CSV
 static void print_csv_escaped(const char *s)
 {
@@ -69,6 +70,7 @@ static void sanitize_ssid_table(const char *ssid, char *out, size_t out_len)
 }
 #endif
 
+
 static void print_ap_entry(const ap_log_entry_t *e, void *arg)
 {
     bool *header_printed = (bool *)arg;
@@ -100,16 +102,25 @@ static void print_ap_entry(const ap_log_entry_t *e, void *arg)
            ",\"bssid\":\"%s\",\"rssi\":%d,\"ch\":%u,\"bw\":\"%s\""
            ",\"auth\":\"%s\",\"pairwise\":\"%s\",\"group\":\"%s\""
            ",\"cc\":\"%s\",\"flags\":\"%s\",\"hidden\":%s,\"ssid\":",
-           e->seq_id, e->scan_id, e->timestamp_ms, bssid, (int)e->rssi,
-           (unsigned)e->channel, bw, auth, pcip, gcip, e->country, flags,
+           e->seq_id,
+           e->scan_id,
+           e->timestamp_ms,
+           bssid,
+           (int)e->rssi,
+           (unsigned)e->channel,
+           bw,
+           auth,
+           pcip,
+           gcip,
+           e->country,
+           flags,
            (e->flags & AP_FLAG_HIDDEN) ? "true" : "false");
     print_json_escaped(e->ssid);
     fputs("}\n", stdout);
 #else
     if (!*header_printed) {
         printf("%-5s %-5s %-10s %-17s %5s %3s %-3s %-10s %-9s %-9s %-2s %-18s %s\n",
-               "SEQ", "SCAN", "TIME(s)", "BSSID", "RSSI", "CH", "BW",
-               "AUTH", "PAIRWISE", "GROUP", "CC", "FLAGS", "SSID");
+               "SEQ", "SCAN", "TIME(s)", "BSSID", "RSSI", "CH", "BW", "AUTH", "PAIRWISE", "GROUP", "CC", "FLAGS", "SSID");
         printf("----- ----- ---------- ----------------- ----- --- --- ---------- --------- --------- -- ------------------ --------------------------------\n");
         *header_printed = true;
     }
@@ -133,17 +144,13 @@ static void print_ap_entry(const ap_log_entry_t *e, void *arg)
 #endif
 }
 
-void app_main(void)
-{
-    esp_log_level_set("*", ESP_LOG_WARN);
 
-    ESP_ERROR_CHECK(ap_store_init(CONFIG_SCANNER_RING_BUFFER_CAPACITY));
-    ESP_ERROR_CHECK(wifi_scanner_init());
-
+static void scan_loop() {
+	const bool passive =
 #ifdef CONFIG_SCANNER_PASSIVE_MODE
-    const bool passive = true;
+		true;
 #else
-    const bool passive = false;
+		false;
 #endif
 
 #if CONFIG_SCANNER_OUTPUT_TABLE
@@ -155,7 +162,7 @@ void app_main(void)
     bool stream_header_printed = false;
 #endif
 
-    for (;;) {
+	for (;;) {
         wifi_scan_summary_t summary = {0};
         esp_err_t err = wifi_scanner_scan_once(passive, 0, &summary);
         if (err != ESP_OK) {
@@ -191,4 +198,14 @@ void app_main(void)
 
         vTaskDelay(pdMS_TO_TICKS(CONFIG_SCANNER_INTERVAL_SEC * 1000U));
     }
+}
+
+
+void app_main(void) {
+    esp_log_level_set("*", ESP_LOG_WARN);
+
+    ESP_ERROR_CHECK(ap_store_init(CONFIG_SCANNER_RING_BUFFER_CAPACITY));
+    ESP_ERROR_CHECK(wifi_scanner_init());
+
+	scan_loop();
 }
