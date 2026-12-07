@@ -829,23 +829,13 @@ CONFIG_PARTITION_TABLE_MD5=y
 # end of Partition Table
 
 #
-# Wi-Fi Scanner Configuration
+# Vasyl Wi-Fi USB Firmware Configuration
 #
-# default:
-CONFIG_SCANNER_RING_BUFFER_CAPACITY=1024
-# default:
-CONFIG_SCANNER_INTERVAL_SEC=10
 # default:
 CONFIG_SCANNER_MAX_AP_PER_SCAN=64
 # default:
-# CONFIG_SCANNER_PASSIVE_MODE is not set
-# default:
-CONFIG_SCANNER_OUTPUT_TABLE=y
-# default:
-# CONFIG_SCANNER_OUTPUT_CSV is not set
-# default:
-# CONFIG_SCANNER_OUTPUT_JSON is not set
-# end of Wi-Fi Scanner Configuration
+CONFIG_SCANNER_SCAN_ON_BOOT=y
+# end of Vasyl Wi-Fi USB Firmware Configuration
 
 #
 # Compiler options

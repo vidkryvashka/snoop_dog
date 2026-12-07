@@ -41,7 +41,7 @@ pub fn auto_detect_port() -> Result<String, String> {
         .find(|p| p.score > 0)
         .map(|p| p.port_name)
         .ok_or_else(|| {
-            "No ESP32-C3 USB serial port detected. Plug in the board or pass `--port /dev/cu.usbmodem...` (run with `--list-ports` to inspect).".to_string()
+            "No ESP32-C3 USB serial port detected. Plug in Vasyl or pass `--port /dev/cu.usbmodem...` (`--list-ports` to inspect).".to_string()
         })
 }
 
@@ -59,15 +59,9 @@ fn score_port(info: SerialPortInfo) -> PortSummary {
             };
             let prod = usb.product.unwrap_or_else(|| "USB Serial".into());
             let mfg = usb.manufacturer.unwrap_or_default();
-            let desc = format!(
-                "USB {:04X}:{:04X} {} {}",
-                usb.vid,
-                usb.pid,
-                mfg,
-                prod
-            )
-            .trim()
-            .to_string();
+            let desc = format!("USB {:04X}:{:04X} {} {}", usb.vid, usb.pid, mfg, prod)
+                .trim()
+                .to_string();
             PortSummary {
                 port_name: name,
                 description: desc,
@@ -85,45 +79,33 @@ fn score_port(info: SerialPortInfo) -> PortSummary {
     }
 }
 
+#[derive(Clone)]
 pub struct UsbMasterHandle {
     writer: Arc<Mutex<Option<Box<dyn SerialPort>>>>,
 }
 
 impl UsbMasterHandle {
-    /// Send a raw command line to the ESP32-C3 over USB serial (ready for bidirectional firmware protocol).
+    /// Send a command line to Vasyl ESP32-C3 over USB serial.
     pub fn send_line(&self, cmd: &str) -> Result<(), String> {
         let mut guard = self.writer.lock().map_err(|_| "Serial writer lock poisoned")?;
         let Some(port) = guard.as_mut() else {
-            return Err("USB serial port is not currently connected".into());
+            return Err("Vasyl USB serial port is not currently connected".into());
         };
         port.write_all(cmd.as_bytes())
             .and_then(|_| port.write_all(b"\n"))
             .and_then(|_| port.flush())
             .map_err(|e| format!("Failed writing to USB serial: {e}"))
     }
-
-    /// Pulse DTR/RTS to reset an ESP32-C3 board over USB-UART / USB-Serial-JTAG.
-    pub fn reset_board(&self) -> Result<(), String> {
-        let mut guard = self.writer.lock().map_err(|_| "Serial writer lock poisoned")?;
-        let Some(port) = guard.as_mut() else {
-            return Err("USB serial port is not currently connected".into());
-        };
-        port.write_data_terminal_ready(false)
-            .map_err(|e| format!("DTR failed: {e}"))?;
-        port.write_request_to_send(true)
-            .map_err(|e| format!("RTS failed: {e}"))?;
-        thread::sleep(Duration::from_millis(100));
-        port.write_request_to_send(false)
-            .map_err(|e| format!("RTS release failed: {e}"))?;
-        Ok(())
-    }
 }
 
-pub fn spawn_serial_reader(
+pub fn spawn_serial_reader<F>(
     requested_port: Option<String>,
     baud: u32,
-    tx: Sender<SerialEvent>,
-) -> UsbMasterHandle {
+    mut emit: F,
+) -> UsbMasterHandle
+where
+    F: FnMut(SerialEvent) -> bool + Send + 'static,
+{
     let writer: Arc<Mutex<Option<Box<dyn SerialPort>>>> = Arc::new(Mutex::new(None));
     let writer_clone = Arc::clone(&writer);
 
@@ -134,7 +116,9 @@ pub fn spawn_serial_reader(
                 None => match auto_detect_port() {
                     Ok(p) => p,
                     Err(msg) => {
-                        let _ = tx.send(SerialEvent::Disconnected(msg));
+                        if !emit(SerialEvent::Disconnected(msg)) {
+                            return;
+                        }
                         thread::sleep(Duration::from_secs(2));
                         continue;
                     }
@@ -148,21 +132,25 @@ pub fn spawn_serial_reader(
             let port = match opened {
                 Ok(p) => p,
                 Err(e) => {
-                    let _ = tx.send(SerialEvent::Disconnected(format!(
+                    if !emit(SerialEvent::Disconnected(format!(
                         "Cannot open {port_name} @ {baud}: {e} (retrying in 2s...)"
-                    )));
+                    ))) {
+                        return;
+                    }
                     thread::sleep(Duration::from_secs(2));
                     continue;
                 }
             };
 
-            if let Ok(cloned) = port.try_clone() {
-                if let Ok(mut guard) = writer_clone.lock() {
-                    *guard = Some(cloned);
-                }
+            if let Ok(cloned) = port.try_clone()
+                && let Ok(mut guard) = writer_clone.lock()
+            {
+                *guard = Some(cloned);
             }
 
-            let _ = tx.send(SerialEvent::Connected(port_name.clone()));
+            if !emit(SerialEvent::Connected(port_name.clone())) {
+                return;
+            }
 
             let mut reader = BufReader::new(port);
             let mut buf = Vec::with_capacity(256);
@@ -171,14 +159,14 @@ pub fn spawn_serial_reader(
                 buf.clear();
                 match reader.read_until(b'\n', &mut buf) {
                     Ok(0) => {
-                        let _ = tx.send(SerialEvent::Disconnected(format!(
+                        let _ = emit(SerialEvent::Disconnected(format!(
                             "EOF on {port_name} (reconnecting...)"
                         )));
                         break;
                     }
                     Ok(_) => {
                         let line = String::from_utf8_lossy(&buf).into_owned();
-                        if tx.send(SerialEvent::Line(line)).is_err() {
+                        if !emit(SerialEvent::Line(line)) {
                             return;
                         }
                     }
@@ -186,7 +174,7 @@ pub fn spawn_serial_reader(
                         continue;
                     }
                     Err(e) => {
-                        let _ = tx.send(SerialEvent::Disconnected(format!(
+                        let _ = emit(SerialEvent::Disconnected(format!(
                             "Lost USB connection on {port_name}: {e} (reconnecting...)"
                         )));
                         break;
@@ -202,4 +190,13 @@ pub fn spawn_serial_reader(
     });
 
     UsbMasterHandle { writer }
+}
+
+#[allow(dead_code)]
+pub fn spawn_serial_channel(
+    requested_port: Option<String>,
+    baud: u32,
+    tx: Sender<SerialEvent>,
+) -> UsbMasterHandle {
+    spawn_serial_reader(requested_port, baud, move |ev| tx.send(ev).is_ok())
 }
