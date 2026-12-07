@@ -1,6 +1,11 @@
 [package]
-name = "producer_Valentine"
+name = "snoop_mac"
 version = "0.1.0"
 edition = "2024"
+description = "macOS USB serial master CLI for ESP32-C3 Wi-Fi scanner"
 
 [dependencies]
+clap = { version = "4.5", features = ["derive"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serialport = { version = "4.7", default-features = false }
