@@ -8,52 +8,51 @@ use std::thread;
 use clap::Parser;
 
 use crate::protocol::{
-    ApRecord, VasylMessage, format_discover_cmd, format_scan_cmd, normalize_bssid,
-    parse_vasyl_line,
+    ApRecord, VasylMessage, format_discover_cmd, format_scan_cmd, normalize_bssid, parse_vasyl_line
 };
 use crate::serial_io::{SerialEvent, UsbMasterHandle, list_candidate_ports, spawn_serial_reader};
 
 #[derive(Parser, Debug)]
 #[command(
-    name = "snoop_mac",
-    about = "producer_Valentine macOS USB CLI: view Vasyl ESP32-C3 Wi-Fi scan table, select an AP, and trigger Wi-Fi discovery over USB"
+	name = "producer_Valentine",
+	about = "producer_Valentine macOS USB CLI: view Vasyl ESP32-C3 Wi-Fi scan table, select an AP, and trigger Wi-Fi discovery over USB"
 )]
 struct Cli {
-    /// USB serial port path (auto-detects Vasyl ESP32-C3 `/dev/cu.usbmodem*` when omitted)
-    #[arg(short, long)]
-    port: Option<String>,
+	/// USB serial port path (auto-detects Vasyl ESP32-C3 `/dev/cu.usbmodem*` when omitted)
+	#[arg(short, long)]
+	port: Option<String>,
 
-    /// Serial baud rate
-    #[arg(short, long, default_value_t = 115_200)]
-    baud: u32,
+	/// Serial baud rate
+	#[arg(short, long, default_value_t = 115_200)]
+	baud: u32,
 
-    /// List detected USB serial ports and exit
-    #[arg(long)]
-    list_ports: bool,
+	/// List detected USB serial ports and exit
+	#[arg(long)]
+	list_ports: bool,
 }
 
 #[derive(Debug, Clone)]
 struct SelectedAp {
-    bssid: String,
-    ch: u8,
-    ssid: String,
+	bssid: String,
+	ch: u8,
+	ssid: String,
 }
 
 enum AppEvent {
-    Serial(SerialEvent),
-    UserInput(String),
-    StdinClosed,
+	Serial(SerialEvent),
+	UserInput(String),
+	StdinClosed,
 }
 
 struct AppState {
-    vasyl_mac: Option<String>,
-    last_scan_id: u32,
-    last_scan_ms: u32,
-    scanning_in_progress: Vec<ApRecord>,
-    table: Vec<ApRecord>,
-    selected: Option<SelectedAp>,
-    remaining_discovers: u8,
-    last_disconnect_notice: Option<String>,
+	vasyl_mac: Option<String>,
+	last_scan_id: u32,
+	last_scan_ms: u32,
+	scanning_in_progress: Vec<ApRecord>,
+	table: Vec<ApRecord>,
+	selected: Option<SelectedAp>,
+	remaining_discovers: u8,
+	last_disconnect_notice: Option<String>,
 }
 
 impl AppState {
@@ -417,46 +416,46 @@ fn handle_user_command(line: &str, state: &mut AppState, usb: &UsbMasterHandle) 
 }
 
 fn main() {
-    let cli = Cli::parse();
+	let cli = Cli::parse();
 
-    if cli.list_ports {
-        match list_candidate_ports() {
-            Ok(ports) if ports.is_empty() => println!("No serial ports found."),
-            Ok(ports) => {
-                println!("{:<32} {:>5}  DESCRIPTION", "PORT", "SCORE");
-                for p in ports {
-                    println!("{:<32} {:>5}  {}", p.port_name, p.score, p.description);
-                }
-            }
-            Err(e) => {
-                eprintln!("Error listing ports: {e}");
-                std::process::exit(1);
-            }
-        }
-        return;
-    }
+	if cli.list_ports {
+		match list_candidate_ports() {
+			Ok(ports) if ports.is_empty() => println!("No serial ports found."),
+			Ok(ports) => {
+				println!("{:<32} {:>5}  DESCRIPTION", "PORT", "SCORE");
+				for p in ports {
+					println!("{:<32} {:>5}  {}", p.port_name, p.score, p.description);
+				}
+			}
+			Err(e) => {
+				eprintln!("Error listing ports: {e}");
+				std::process::exit(1);
+			}
+		}
+		return;
+	}
 
-    let (tx, rx) = mpsc::channel::<AppEvent>();
+	let (tx, rx) = mpsc::channel::<AppEvent>();
 
-    let tx_serial = tx.clone();
-    let usb = spawn_serial_reader(cli.port, cli.baud, move |ev| {
-        tx_serial.send(AppEvent::Serial(ev)).is_ok()
-    });
+	let tx_serial = tx.clone();
+	let usb = spawn_serial_reader(cli.port, cli.baud, move |ev| {
+		tx_serial.send(AppEvent::Serial(ev)).is_ok()
+	});
 
-    thread::spawn(move || {
-        let stdin = io::stdin();
-        for line in stdin.lock().lines() {
-            match line {
-                Ok(l) => {
-                    if tx.send(AppEvent::UserInput(l)).is_err() {
-                        break;
-                    }
-                }
-                Err(_) => break,
-            }
-        }
-        let _ = tx.send(AppEvent::StdinClosed);
-    });
+	thread::spawn(move || {
+		let stdin = io::stdin();
+		for line in stdin.lock().lines() {
+			match line {
+				Ok(l) => {
+					if tx.send(AppEvent::UserInput(l)).is_err() {
+						break;
+					}
+				}
+				Err(_) => break,
+			}
+		}
+		let _ = tx.send(AppEvent::StdinClosed);
+	});
 
     println!("producer_Valentine macOS CLI — connecting to Vasyl ESP32-C3 over USB...");
     print_help();

@@ -1,5 +1,5 @@
 [package]
-name = "snoop_mac"
+name = "producer_Valentine"
 version = "0.1.0"
 edition = "2024"
 description = "macOS USB serial master CLI for ESP32-C3 Wi-Fi scanner"

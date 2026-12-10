@@ -208,6 +208,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "producer_Valentine"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "serde",
+ "serde_json",
+ "serialport",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -281,16 +291,6 @@ dependencies = [
  "scopeguard",
  "unescaper",
  "windows-sys 0.52.0",
-]
-
-[[package]]
-name = "snoop_mac"
-version = "0.1.0"
-dependencies = [
- "clap",
- "serde",
- "serde_json",
- "serialport",
 ]
 
 [[package]]

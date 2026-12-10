@@ -99,12 +99,12 @@ impl UsbMasterHandle {
 }
 
 pub fn spawn_serial_reader<F>(
-    requested_port: Option<String>,
-    baud: u32,
-    mut emit: F,
+	requested_port: Option<String>,
+	baud: u32,
+	mut emit: F,
 ) -> UsbMasterHandle
 where
-    F: FnMut(SerialEvent) -> bool + Send + 'static,
+	F: FnMut(SerialEvent) -> bool + Send + 'static,
 {
     let writer: Arc<Mutex<Option<Box<dyn SerialPort>>>> = Arc::new(Mutex::new(None));
     let writer_clone = Arc::clone(&writer);
